@@ -242,6 +242,51 @@ def save_window_open(grace: float = 5.0) -> bool:
         pythoncom.CoUninitialize()
 
 
+def _save_window_hwnd() -> int | None:
+    """떠 있는 저장 창(폴더 찾아보기, 또는 옵션·결과 화면이 든 WXSClient 창)의 창 핸들."""
+    folder = _folder_dialog()
+    if folder is not None:
+        return folder
+    for top in _wxs_windows():
+        if not win32gui.IsWindowVisible(top):
+            continue
+        for ie in _children(top, config.SAVE_WIN["ie_class"]):
+            doc = _html_document(ie)
+            try:
+                if doc is not None and any(doc.by_id(config.SAVE_WIN[k]) is not None for k in ("pdf", "message")):
+                    return top
+            except pythoncom.com_error:
+                continue
+    return None
+
+
+def bring_window_front(hwnd: int) -> bool:
+    """창을 펴서 맨 위로 올린다. 다른 프로그램이 앞에 있어도 보이게 잠깐 '항상 위'로 올렸다 내린다."""
+    try:
+        if win32gui.IsIconic(hwnd):
+            win32gui.ShowWindow(hwnd, win32con.SW_RESTORE)
+        flags = win32con.SWP_NOMOVE | win32con.SWP_NOSIZE | win32con.SWP_SHOWWINDOW
+        win32gui.SetWindowPos(hwnd, win32con.HWND_TOPMOST, 0, 0, 0, 0, flags)
+        win32gui.SetWindowPos(hwnd, win32con.HWND_NOTOPMOST, 0, 0, 0, 0, flags)
+        try:
+            win32gui.SetForegroundWindow(hwnd)
+        except win32gui.error:
+            pass  # 앞 창 바꾸기를 Windows가 막아도 위로는 올라와 있다
+        return True
+    except win32gui.error:
+        return False
+
+
+def bring_save_window_front() -> bool:
+    """남은 저장 창을 앞으로 꺼낸다. 없으면 False."""
+    pythoncom.CoInitialize()
+    try:
+        hwnd = _save_window_hwnd()
+        return hwnd is not None and bring_window_front(hwnd)
+    finally:
+        pythoncom.CoUninitialize()
+
+
 def _folder_dialog() -> int | None:
     for top in _wxs_windows():
         if win32gui.GetClassName(top) == "#32770" and win32gui.IsWindowVisible(top) \

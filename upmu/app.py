@@ -392,7 +392,8 @@ class App:
             q.put(("phase", "download"))
             from upmu.edufine import Ledger
             from upmu.runner import Downloader
-            from upmu.savewin import read_save_folder, save_selected, save_window_open, set_save_folder
+            from upmu.savewin import (bring_save_window_front, read_save_folder, save_selected,
+                                      save_window_open, set_save_folder)
 
             def get_frame():
                 fr = browser.find_frame(port, config.FRAME_URL_KEY)
@@ -405,6 +406,7 @@ class App:
             d.set_folder = set_save_folder
             d.get_folder = read_save_folder
             d.save_busy = save_window_open
+            d.show_save_window = bring_save_window_front
             summary = d.run(self.stop, self.pause)
             q.put(("done", summary))
         except Exception as e:  # 작업 스레드가 조용히 죽지 않게 창에 알린다(전체 내용은 파일로)

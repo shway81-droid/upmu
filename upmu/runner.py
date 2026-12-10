@@ -25,7 +25,7 @@ TEXT_ELSEWHERE = ("저장 창이 '{path}'에 저장했습니다. 받은 파일�
 TEXT_NO_WINDOW = "저장 창이 뜨지 않았습니다. 크롬에서 'WXSClient 열기' 확인 창이 떠 있으면 허용한 뒤 '계속'을 눌러 주십시오."
 TEXT_TIMEOUT = "저장이 오래 끝나지 않았습니다. 저장 창을 확인하고 다시 시도하려면 '계속'을 눌러 주십시오."
 TEXT_LEFTOVER = "지난번에 옮기지 못한 파일을 '{path}'로 옮겨 두었습니다."
-TEXT_STALE_WINDOW = ("저장 창(파일저장)이 이미 열려 있습니다. 그 창을 닫은 뒤 '계속'을 눌러 주십시오. "
+TEXT_STALE_WINDOW = ("저장 창(파일저장)이 이미 열려 있어 앞으로 꺼내 두었습니다. 그 창을 닫은 뒤 '계속'을 눌러 주십시오. "
                      "(지난번 저장이 덜 끝났을 수 있습니다.)")
 TEXT_REPORT_LOCKED = "보고서 파일이 열려 있어 새로 쓰지 못했습니다({path}). 엑셀을 닫고 다시 실행하면 새로 씁니다."
 
@@ -63,6 +63,7 @@ class Downloader:
         self.set_folder: Callable[[Path], bool] = lambda folder: False   # 기억 폴더를 바꾼다
         self.get_folder: Callable[[], str | None] = lambda: None         # 지금 기억 폴더(끝나면 되돌림)
         self.save_busy: Callable[[], bool] = lambda: False               # 저장 창이 이미 떠 있는가
+        self.show_save_window: Callable[[], object] = lambda: None       # 남은 저장 창을 앞으로 꺼낸다
         self.ui = ui
         self.school_year = school_year
         self.today = today
@@ -167,6 +168,7 @@ class Downloader:
                 return
             # 지난 저장 창이 남아 있으면 새 저장 결과와 섞인다: 닫아 달라고 한 뒤 시작한다
             while self.save_busy():
+                self.show_save_window()  # 다른 창 뒤에 가려 있으면 찾기 어렵다
                 if not self.ui.wait_user(TEXT_STALE_WINDOW):
                     raise _Stop("저장 창이 열려 있어 멈췄습니다.")
             # 저장 창이 _받는중을 골라 둔 채 뜨도록 PC저장을 누르기 전에 기억 폴더를 바꿔 둔다

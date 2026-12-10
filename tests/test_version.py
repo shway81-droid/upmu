@@ -2,7 +2,7 @@ from upmu import __version__, config
 
 
 def test_version_is_semver():
-    assert __version__ == "0.1.0"
+    assert __version__ == "0.1.1"
 
 
 def test_title_marks_trial_below_1():

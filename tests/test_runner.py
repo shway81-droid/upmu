@@ -313,3 +313,14 @@ def test_report_written_even_when_stopped(tmp_path):
     d, *_ = make(tmp_path, {("김○○", "2026-03"): 2}, plan={1: "wrong"})
     run(d)
     assert (tmp_path / config.WORK_DIR / config.REPORT_FILE).exists()
+
+
+def test_stale_save_window_is_brought_to_front_before_asking(tmp_path):
+    d, _, _, ui = make(tmp_path, {("김○○", "2026-03"): 2})
+    busy = [True, False]
+    shown = []
+    d.save_busy = lambda: busy.pop(0) if busy else False
+    d.show_save_window = lambda: shown.append(len(texts(ui, "wait_user")))
+    run(d)
+    assert shown == [0]  # 묻기 전에 꺼낸다
+    assert any("앞으로 꺼내" in t for t in texts(ui, "wait_user"))
