@@ -1,0 +1,11 @@
+scripts/ 와 assets/ 의 네 파일은 upmu-pahak 스킬의 사본입니다. 고치지 마십시오.
+
+출처: https://github.com/shway81-droid/upmu-pahak  커밋 ba495eb
+쓰지 않아 넣지 않은 파일: classify.py, dump.py, read_hwpx.py
+
+아래 값은 줄바꿈을 LF로 맞춘 내용의 sha256입니다(tests/test_guide_runscript.py가 확인).
+
+ad021b83c3898d041dd30d0c8e4856924176a7b163dd49c44e828132404475cf scripts/extract.py
+419213872905ff776d780873250e9eab43500e23ad6e900b9bfeea5edcfce1a5 scripts/build_html.py
+1bc61082ba559960afcbc92154711533059956b0e1b8a8ba28e1535801e9cfd4 scripts/verify.py
+2be435986b5ac670fefb78a6f9f05e11e0c19867a7642b518279da52bd0a6c75 assets/template.html

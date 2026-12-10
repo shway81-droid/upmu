@@ -1,0 +1,27 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# 점검용 일회용 스크립트 (로그인된 크롬 프로필·받은 공문 포함)
+_spike/
+
+# 실명이 든 자료: 업무분장표·공문·담당자 목록
+*.hwpx
+*.hwp
+*.xlsx
+*.xls
+*.pdf
+*.odt
+담당자.csv
+_작업/
+_받는중/
+chrome-profile/
+
+# 묶기 산출물
+dist/
+build/
+
+# 실행 기록
+.superpowers/

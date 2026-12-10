@@ -1,0 +1,88 @@
+"""packaging/ 도구의 시험. 표준 이름 packaging과 겹치지 않게 파일 경로로 읽는다."""
+import importlib.util
+from pathlib import Path
+
+from upmu.guide.runscript import script_path
+
+ROOT = Path(__file__).resolve().parent.parent
+
+
+def _load(name):
+    spec = importlib.util.spec_from_file_location(f"_pkg_{name}", ROOT / "packaging" / f"{name}.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def test_script_imports_reads_copies():
+    b = _load("build")
+    names = b.script_imports([script_path(n) for n in ("extract", "build_html", "verify")])
+    for n in ("argparse", "collections", "glob", "json", "subprocess", "tempfile"):
+        assert n in names
+    assert names == sorted(set(names))
+
+
+def test_find_iscc_picks_first_existing(tmp_path):
+    b = _load("build")
+    a = tmp_path / "a" / "ISCC.exe"
+    c = tmp_path / "c" / "ISCC.exe"
+    c.parent.mkdir()
+    c.write_bytes(b"")
+    assert b.find_iscc([a, c]) == c
+    assert b.find_iscc([a]) is None
+
+
+def test_setup_name():
+    assert _load("build").setup_name("0.1.0") == "업무파악_설치_0.1.0.exe"
+
+
+def test_inline_images(tmp_path):
+    (tmp_path / "img").mkdir()
+    (tmp_path / "img" / "a.png").write_bytes(b"\x89PNG..")
+    src = tmp_path / "s.html"
+    src.write_text('<meta charset="utf-8"><img src="img/a.png" alt="가">', encoding="utf-8")
+    html = _load("build").inline_images(src)
+    assert 'src="data:image/png;base64,' in html and "img/a.png" not in html
+
+
+def test_collect_licenses_copies_and_lists(tmp_path):
+    missing = _load("build").collect_licenses(tmp_path)
+    names = {p.name for p in tmp_path.iterdir()}
+    assert "README.txt" in names and "python-LICENSE.txt" in names
+    assert any(n.startswith("pypdf-") for n in names)
+    assert isinstance(missing, list)
+    readme = (tmp_path / "README.txt").read_text(encoding="utf-8")
+    for pkg in ("pypdf", "pywin32", "websocket-client", "Python"):
+        assert pkg in readme
+
+
+def test_iss_is_utf8_bom_and_user_level():
+    raw = (ROOT / "packaging" / "upmu.iss").read_bytes()
+    assert raw.startswith(b"\xef\xbb\xbf")
+    t = raw.decode("utf-8-sig")
+    assert "PrivilegesRequired=lowest" in t and r"{userpf}\upmu" in t
+    assert r"{localappdata}\upmu-pahak\chrome-profile" in t
+
+
+GUIDE_SRC = ROOT / "docs" / "사용안내" / "사용안내.src.html"
+
+
+def test_guide_doc_has_charset_first_and_sections():
+    t = GUIDE_SRC.read_text(encoding="utf-8")
+    assert t.lstrip().lower().startswith("<!doctype html>")
+    assert t.index('<meta charset="utf-8">') < 1024
+    for h in ("하는 일과 하지 않는 일", "준비물", "받기와 설치", "쓰는 순서", "결과 보기", "다시 하기", "막혔을 때", "지우기"):
+        assert h in t, h
+    assert "인증서 비밀번호" in t and "행정실" in t and "교내" in t
+
+
+def test_guide_doc_images_exist_and_inline():
+    html = _load("build").inline_images(GUIDE_SRC)
+    assert "img/" not in html and "data:image/png;base64," in html
+
+
+def test_readme_and_license():
+    r = (ROOT / "README.md").read_text(encoding="utf-8")
+    assert "releases/latest" in r and "시험판" in r
+    lic = (ROOT / "LICENSE").read_text(encoding="utf-8")
+    assert "MIT" in lic and "shway81-droid" in lic
