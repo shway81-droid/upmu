@@ -33,7 +33,9 @@ def test_find_iscc_picks_first_existing(tmp_path):
 
 
 def test_setup_name():
-    assert _load("build").setup_name("0.1.0") == "업무파악_설치_0.1.0.exe"
+    # GitHub 릴리스가 한글 파일 이름을 "_._0.1.0.exe"로 바꿔 버려 영문 이름을 쓴다(2026-12-10 확인)
+    assert _load("build").setup_name("0.1.0") == "upmu-setup-0.1.0.exe"
+    assert _load("build").GUIDE_OUT.name == "upmu-guide.html"
 
 
 def test_inline_images(tmp_path):
@@ -86,3 +88,9 @@ def test_readme_and_license():
     assert "releases/latest" in r and "시험판" in r
     lic = (ROOT / "LICENSE").read_text(encoding="utf-8")
     assert "MIT" in lic and "shway81-droid" in lic
+
+
+def test_iss_outputs_ascii_name_and_installs_korean_guide_name():
+    t = (ROOT / "packaging" / "upmu.iss").read_bytes().decode("utf-8-sig")
+    assert "OutputBaseFilename=upmu-setup-{#AppVersion}" in t
+    assert 'DestName: "사용안내.html"' in t

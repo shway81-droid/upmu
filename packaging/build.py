@@ -20,7 +20,7 @@ BUNDLE = DIST / "upmu"
 EXE = BUNDLE / "업무파악.exe"
 SELFTEST_OUT = DIST / "selftest.txt"
 GUIDE_SRC = ROOT / "docs" / "사용안내" / "사용안내.src.html"
-GUIDE_OUT = DIST / "사용안내.html"
+GUIDE_OUT = DIST / "upmu-guide.html"   # 설치 폴더에는 사용안내.html로 들어간다
 ISS = PACKAGING / "upmu.iss"
 
 # 함께 묶는 라이브러리와 라이선스 종류(licenses/README.txt에 적는다)
@@ -35,7 +35,8 @@ def version() -> str:
 
 
 def setup_name(ver: str) -> str:
-    return f"업무파악_설치_{ver}.exe"
+    # GitHub 릴리스가 한글 파일 이름을 "_._0.1.0.exe"처럼 바꿔 버려 영문 이름을 쓴다
+    return f"upmu-setup-{ver}.exe"
 
 
 def find_iscc(candidates: list[Path] | None = None) -> Path | None:

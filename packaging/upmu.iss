@@ -1,5 +1,5 @@
 ﻿; 업무파악 설치 파일 설정 (Inno Setup 6). packaging/build.py가 아래 값을 넘겨 부른다.
-;   ISCC /DAppVersion=0.1.0 /DBundleDir=<dist\upmu> /DGuideHtml=<dist\사용안내.html> /O<dist> upmu.iss
+;   ISCC /DAppVersion=0.1.0 /DBundleDir=<dist\upmu> /DGuideHtml=<dist\upmu-guide.html> /O<dist> upmu.iss
 ; 이 파일은 UTF-8 BOM으로 저장한다(한글 문구).
 
 #ifndef AppVersion
@@ -9,7 +9,7 @@
   #define BundleDir "..\dist\upmu"
 #endif
 #ifndef GuideHtml
-  #define GuideHtml "..\dist\사용안내.html"
+  #define GuideHtml "..\dist\upmu-guide.html"
 #endif
 
 [Setup]
@@ -23,7 +23,7 @@ DefaultDirName={userpf}\upmu
 DefaultGroupName=업무파악
 DisableProgramGroupPage=yes
 PrivilegesRequired=lowest
-OutputBaseFilename=업무파악_설치_{#AppVersion}
+OutputBaseFilename=upmu-setup-{#AppVersion}
 SetupIconFile=upmu.ico
 UninstallDisplayIcon={app}\업무파악.exe
 UninstallDisplayName=업무파악
@@ -57,7 +57,7 @@ Name: "desktopicon"; Description: "{cm:DesktopIcon}"
 
 [Files]
 Source: "{#BundleDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
-Source: "{#GuideHtml}"; DestDir: "{app}"; Flags: ignoreversion skipifsourcedoesntexist
+Source: "{#GuideHtml}"; DestDir: "{app}"; DestName: "사용안내.html"; Flags: ignoreversion skipifsourcedoesntexist
 
 [Icons]
 Name: "{group}\업무파악"; Filename: "{app}\업무파악.exe"
