@@ -6,7 +6,7 @@
 
 ## 받기
 
-- 설치 파일: <https://github.com/shway81-droid/upmu/releases/latest> 에서 `upmu-setup-(판 번호).exe`(업무파악 설치 파일)를 받아 실행합니다. 관리자 권한은 필요 없습니다.
+- 설치 파일: <https://github.com/shway81-droid/upmu/releases> 맨 위 판에서 `upmu-setup-(판 번호).exe`(업무파악 설치 파일)를 받아 실행합니다. 관리자 권한은 필요 없습니다.
 - 사용 안내: 같은 릴리스 페이지의 `upmu-guide.html`을 받아 브라우저로 여십시오. 설치한 뒤에는 시작 메뉴의 **업무파악 사용 안내**로도 열 수 있습니다.
 - 서명 인증서를 쓰지 않은 무료 프로그램이라 처음 실행할 때 "Windows의 PC 보호" 창이 뜹니다. **추가 정보 → 실행**을 누르십시오.
 
