@@ -91,6 +91,25 @@ def test_readme_and_license():
     assert "MIT" in lic and "shway81-droid" in lic
 
 
+SMARTSCREEN_IMG = ROOT / "docs" / "사용안내" / "img" / "00-smartscreen.png"
+
+
+def test_smartscreen_steps_with_picture_in_readme_and_guide():
+    """파란 PC 보호 창에서 '실행 안 함'만 보여 막힌 줄 아는 일을 그림과 함께 안내한다."""
+    assert SMARTSCREEN_IMG.read_bytes().startswith(b"\x89PNG")
+    r = (ROOT / "README.md").read_text(encoding="utf-8")
+    g = GUIDE_SRC.read_text(encoding="utf-8")
+    assert (SMARTSCREEN_IMG.parent / "00-smartscreen-2.png").read_bytes().startswith(b"\x89PNG")
+    assert 'src="img/00-smartscreen.png"' in g and 'src="img/00-smartscreen-2.png"' in g
+    assert "img/00-smartscreen.png" in r and "img/00-smartscreen-2.png" in r
+    for t in (r, g):
+        assert "추가 정보" in t and "실행 안 함" in t and "알 수 없는 게시자" in t
+        # Windows 판에 따라 밑줄 없는 회색 글자·'Windows Defender'로 나오는 화면도 알린다
+        assert "밑줄" in t and "Windows Defender SmartScreen" in t
+    # README의 안내가 '받기' 맨 앞, 설치 파일 줄보다 위에 온다(먼저 읽히게)
+    assert r.index("실행 안 함") < r.index("upmu-guide.html")
+
+
 def test_iss_outputs_ascii_name_and_installs_korean_guide_name():
     t = (ROOT / "packaging" / "upmu.iss").read_bytes().decode("utf-8-sig")
     assert "OutputBaseFilename=upmu-setup-{#AppVersion}" in t
