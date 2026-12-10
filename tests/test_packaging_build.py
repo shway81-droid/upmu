@@ -114,3 +114,18 @@ def test_iss_outputs_ascii_name_and_installs_korean_guide_name():
     t = (ROOT / "packaging" / "upmu.iss").read_bytes().decode("utf-8-sig")
     assert "OutputBaseFilename=upmu-setup-{#AppVersion}" in t
     assert 'DestName: "사용안내.html"' in t
+
+
+def test_window_icon_is_bundled_and_used_by_setup():
+    spec = (ROOT / "packaging" / "upmu.spec").read_text(encoding="utf-8")
+    assert '"upmu" / "upmu.ico"' in spec and '(str(ICON), "upmu")' in spec
+    iss = (ROOT / "packaging" / "upmu.iss").read_bytes().decode("utf-8-sig")
+    assert r"SetupIconFile=..\upmu\upmu.ico" in iss
+    assert (ROOT / "upmu" / "upmu.ico").exists() and not (ROOT / "packaging" / "upmu.ico").exists()
+
+
+def test_iss_removes_old_bundle_and_allows_only_64bit():
+    iss = (ROOT / "packaging" / "upmu.iss").read_bytes().decode("utf-8-sig")
+    # 덮어 설치할 때 예전 판의 _internal이 남아 섞이지 않게 먼저 지운다
+    assert '[InstallDelete]\nType: filesandordirs; Name: "{app}' + chr(92) + '_internal"' in iss.replace("\r\n", "\n")
+    assert "ArchitecturesAllowed=x64compatible" in iss

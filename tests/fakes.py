@@ -21,9 +21,9 @@ def _hwpx_paragraphs(text: str) -> str:
     )
 
 
-def make_hwpx(path: Path, tables: list[list[tuple[int, int, int, int, str]]]) -> Path:
-    """표마다 칸 목록 (row, col, rowspan, colspan, text). text 안의 줄바꿈은 문단 나눔."""
-    body = ["<hp:p><hp:run><hp:t>업무분장표</hp:t></hp:run></hp:p>"]
+def make_hwpx(path: Path, tables: list[list[tuple[int, int, int, int, str]]], title: str = "업무분장표") -> Path:
+    """표마다 칸 목록 (row, col, rowspan, colspan, text). text 안의 줄바꿈은 문단 나눔. title은 표 위 제목 문단."""
+    body = [f"<hp:p><hp:run><hp:t>{escape(title)}</hp:t></hp:run></hp:p>"]
     for cells in tables:
         rows = max(r + rs for r, _, rs, _, _ in cells)
         cols = max(c + cs for _, c, _, cs, _ in cells)

@@ -376,13 +376,63 @@ def write_duties(duties: list[Duty], path: Path) -> None:
     )
 
 
-def find_bunjang_file(folder: Path) -> Path | None:
+def _bunjang_candidates(folder: Path) -> list[Path]:
+    """이름에 '분장'이 든 hwpx·xlsx. 없으면 폴더의 hwpx·xlsx 전부."""
     files = sorted(
         p for p in Path(folder).iterdir()
         if p.is_file() and p.suffix.lower() in (".hwpx", ".xlsx") and not p.name.startswith("~$")
     )
-    named = [p for p in files if "분장" in p.name]
-    return (named or files or [None])[0]
+    return [p for p in files if "분장" in p.name] or files
+
+
+def find_bunjang_file(folder: Path) -> Path | None:
+    return (_bunjang_candidates(folder) or [None])[0]
+
+
+# ── 학년도 ──────────────────────────────────────────────────────────────
+
+_YEAR_WORD = re.compile(r"(20\d\d)\s*(?:학년도|년도)")
+_YEAR_BARE = re.compile(r"(?<![\d./-])(20\d\d)(?![\d./년월-])")   # 2026.02.20 같은 날짜는 빼고
+_YEAR_TEXT = re.compile(r"(20\d\d)\s*학년도")
+
+
+def years_in_name(name: str) -> list[int]:
+    """파일 이름의 학년도. '2026학년도'·'2025년도'가 없으면 날짜가 아닌 낱 연도('2026 업무분장')를 본다."""
+    stem = Path(name).stem
+    found = _YEAR_WORD.findall(stem) or _YEAR_BARE.findall(stem)
+    return sorted({int(y) for y in found})
+
+
+def _texts(path: Path) -> list[str]:
+    """분장표 안의 글자: hwpx는 문단마다, xlsx는 칸마다 + 시트 이름."""
+    if path.suffix.lower() == ".hwpx":
+        out = []
+        with zipfile.ZipFile(path) as z:
+            for n in z.namelist():
+                if re.match(r"Contents/section\d+\.xml$", n):
+                    for p in ET.fromstring(z.read(n)).iter(HP + "p"):
+                        out.append("".join(t.text or "" for t in p.findall(f"{HP}run/{HP}t")))
+        return out
+    out = [cell for table in _read_xlsx(path) for row in table for cell in row]
+    with zipfile.ZipFile(path) as z:
+        if "xl/workbook.xml" in z.namelist():
+            out += [s.get("name", "") for s in ET.fromstring(z.read("xl/workbook.xml")).iter(SS + "sheet")]
+    return out
+
+
+def school_years_in(folder: Path) -> list[int]:
+    """폴더의 업무분장표에 적힌 학년도들. 파일 이름에 있으면 이름을, 없으면 안의 '20xx학년도'를 쓴다."""
+    years: set[int] = set()
+    for path in _bunjang_candidates(folder):
+        named = years_in_name(path.name)
+        if named:
+            years.update(named)
+            continue
+        try:
+            years.update(int(y) for text in _texts(path) for y in _YEAR_TEXT.findall(text))
+        except (OSError, zipfile.BadZipFile, ET.ParseError, KeyError, ValueError):
+            continue
+    return sorted(years)
 
 
 @dataclass

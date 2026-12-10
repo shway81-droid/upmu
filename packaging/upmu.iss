@@ -24,13 +24,15 @@ DefaultGroupName=업무파악
 DisableProgramGroupPage=yes
 PrivilegesRequired=lowest
 OutputBaseFilename=upmu-setup-{#AppVersion}
-SetupIconFile=upmu.ico
+SetupIconFile=..\upmu\upmu.ico
 UninstallDisplayIcon={app}\업무파악.exe
 UninstallDisplayName=업무파악
 WizardStyle=modern
 Compression=lzma2
 SolidCompression=yes
 CloseApplications=yes
+; 묶음은 64비트 파이썬이라 32비트 Windows에서는 설치 단계에서 안내하고 멈춘다
+ArchitecturesAllowed=x64compatible
 
 #if FileExists(AddBackslash(CompilerPath) + "Languages\Korean.isl")
 [Languages]
@@ -54,6 +56,9 @@ UninstallName=업무파악 제거
 
 [Tasks]
 Name: "desktopicon"; Description: "{cm:DesktopIcon}"
+
+[InstallDelete]
+Type: filesandordirs; Name: "{app}\_internal"
 
 [Files]
 Source: "{#BundleDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs

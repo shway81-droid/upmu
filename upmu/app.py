@@ -11,10 +11,10 @@ from tkinter import filedialog, ttk
 
 from upmu import __version__, browser, config
 from upmu.bunjang import (
-    RosterRow, chosen, is_admin, prepare_roster, read_roster, validate_roster, write_roster,
+    RosterRow, chosen, is_admin, prepare_roster, read_roster, school_years_in, validate_roster, write_roster,
 )
 from upmu.guide.pipeline import GuideResult, build_guide, guide_summary, has_downloads
-from upmu.state import default_school_year
+from upmu.state import default_school_year, year_choices
 
 FONT = ("맑은 고딕", 10)
 FONT_BOLD = ("맑은 고딕", 10, "bold")
@@ -69,6 +69,11 @@ class App:
         self.download_line = ""
 
         root.title(config.app_title(__version__))
+        if config.ICON.exists():
+            try:
+                root.iconbitmap(default=str(config.ICON))   # 이 창과 뒤에 여는 창 모두
+            except tk.TclError:
+                pass
         root.resizable(False, False)
         root.protocol("WM_DELETE_WINDOW", self.on_close)
         pad = {"padx": 12, "pady": 4}
@@ -83,9 +88,13 @@ class App:
         tk.Label(top, text="학년도", font=FONT).grid(row=1, column=0, sticky="w", pady=(4, 0))
         y = default_school_year(date.today())
         self.year = tk.StringVar(value=str(y))
-        self.year_box = ttk.Combobox(top, textvariable=self.year, values=[str(y - 1), str(y), str(y + 1)],
-                                     width=6, state="readonly", font=FONT)
-        self.year_box.grid(row=1, column=1, sticky="w", padx=6, pady=(4, 0))
+        yrow = tk.Frame(top)
+        yrow.grid(row=1, column=1, columnspan=2, sticky="w", padx=6, pady=(4, 0))
+        self.year_box = ttk.Combobox(yrow, textvariable=self.year, values=[str(y - 1), str(y), str(y + 1)],
+                                     width=6, state="disabled", font=FONT)
+        self.year_box.pack(side="left")
+        self.year_note = tk.Label(yrow, text="폴더를 고르면 분장표에서 읽습니다", font=FONT, fg="#555")
+        self.year_note.pack(side="left", padx=6)
 
         steps = tk.Frame(root, bd=1, relief="groove")
         steps.pack(fill="x", **pad)
@@ -283,6 +292,19 @@ class App:
     def say(self, text: str) -> None:
         self.guide.config(text=text)
 
+    def _apply_years(self, found: list[int]) -> None:
+        """분장표의 학년도: 1개면 그 값으로 잠그고, 여럿이면 그중에서 고르게, 없으면 오늘 날짜로."""
+        values, first, locked = year_choices(found, date.today())
+        self.year_box.config(values=[str(v) for v in values], state="disabled" if locked else "readonly")
+        self.year.set(str(first))
+        if locked:
+            note = "분장표에서 읽음"
+        elif found:
+            note = "분장표에 학년도가 여럿입니다. 골라 주십시오"
+        else:
+            note = "분장표에 학년도가 없어 오늘 날짜로 정함"
+        self.year_note.config(text=note)
+
     # ── 1·2단계 ───────────────────────────────────────────────────────
 
     def choose_folder(self) -> None:
@@ -311,6 +333,14 @@ class App:
             extra = " 노란 줄은 분장표에서 확인이 필요한 줄입니다." if any(r.check for r in self.rows) else ""
             self.say("받을 사람을 체크해 주십시오. 폴더명은 두 번 클릭해 고칠 수 있습니다." + extra +
                      " 다 되면 '이대로 진행'을 눌러 주십시오.")
+        try:
+            years = school_years_in(self.work_dir)
+        except OSError:
+            years = []
+        self._apply_years(years)
+        if len(years) > 1:
+            self.say(self.guide.cget("text") + " 분장표에 학년도가 여럿 적혀 있습니다. 위의 학년도 칸에서 받을 "
+                     "학년도를 골라 주십시오.")
         self.mark(1, "now")
         self._fill_roster()
         self.roster_frame.pack(fill="x", padx=12, pady=4, after=self.steps_frame)

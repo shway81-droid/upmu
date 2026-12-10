@@ -6,6 +6,7 @@ from pathlib import Path
 PACK = Path(SPECPATH)
 ROOT = PACK.parent
 GUIDE = ROOT / "upmu" / "guide"
+ICON = ROOT / "upmu" / "upmu.ico"   # exe 아이콘이자 창 아이콘(config.ICON)
 
 _spec = importlib.util.spec_from_file_location("_upmu_build", PACK / "build.py")
 _build = importlib.util.module_from_spec(_spec)
@@ -18,7 +19,8 @@ hidden += ["win32com", "win32com.client"]
 
 datas = [(str(p), "upmu/guide/scripts") for p in sorted((GUIDE / "scripts").glob("*.py"))]
 datas += [(str(GUIDE / "assets" / "template.html"), "upmu/guide/assets"),
-          (str(GUIDE / "SOURCE.txt"), "upmu/guide")]
+          (str(GUIDE / "SOURCE.txt"), "upmu/guide"),
+          (str(ICON), "upmu")]
 
 a = Analysis(
     [str(PACK / "entry.py")],
@@ -35,7 +37,7 @@ exe = EXE(
     [],
     exclude_binaries=True,
     name="업무파악",
-    icon=str(PACK / "upmu.ico"),
+    icon=str(ICON),
     console=False,
     upx=False,
 )

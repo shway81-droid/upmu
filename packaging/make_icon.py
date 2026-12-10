@@ -1,4 +1,4 @@
-"""아이콘(packaging/upmu.ico)을 한 번 만든다. 결과 파일을 커밋하므로 다시 돌릴 일은 드물다.
+"""아이콘(upmu/upmu.ico — 창·설치 파일·바로 가기에 쓴다)을 한 번 만든다. 결과 파일을 커밋하므로 다시 돌릴 일은 드물다.
 
 실행: .venv/Scripts/python packaging/make_icon.py   (개발용 Pillow 필요)
 """
@@ -6,7 +6,7 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw
 
-OUT = Path(__file__).resolve().parent / "upmu.ico"
+OUT = Path(__file__).resolve().parent.parent / "upmu" / "upmu.ico"
 BLUE = (47, 111, 181, 255)
 WHITE = (255, 255, 255, 255)
 PALE = (190, 210, 235, 255)

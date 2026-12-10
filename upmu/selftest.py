@@ -78,9 +78,16 @@ def _check_scripts(guide_dir: Path) -> list[tuple[bool, str]]:
     return out
 
 
+def _check_icon() -> list[tuple[bool, str]]:
+    from upmu import config
+    ok = config.ICON.exists()
+    return [(ok, "창 아이콘 upmu.ico" + ("" if ok else " 없음"))]
+
+
 def run_selftest(out: Path, guide_dir: Path | None = None) -> bool:
     guide_dir = Path(guide_dir) if guide_dir is not None else runscript.HERE
-    checks = _check_copies(guide_dir) + _check_modules() + _check_com() + _check_scripts(guide_dir)
+    checks = (_check_copies(guide_dir) + _check_modules() + _check_com() + _check_scripts(guide_dir)
+              + _check_icon())
     ok = all(passed for passed, _ in checks)
     lines = [("OK " if passed else "FAIL ") + text for passed, text in checks]
     lines.append("결과: 통과" if ok else "결과: 실패")

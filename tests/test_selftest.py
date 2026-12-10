@@ -74,3 +74,17 @@ def test_selftest_com_call_ok_in_dev(tmp_path):
     out = tmp_path / "r.txt"
     run_selftest(out)
     assert any(ln.startswith("OK COM") for ln in _lines(out))
+
+
+def test_selftest_checks_window_icon(tmp_path):
+    out = tmp_path / "r.txt"
+    run_selftest(out)
+    assert "OK 창 아이콘 upmu.ico" in _lines(out)
+
+
+def test_selftest_fails_when_window_icon_missing(tmp_path, monkeypatch):
+    from upmu import config
+    monkeypatch.setattr(config, "ICON", tmp_path / "없음.ico")
+    out = tmp_path / "r.txt"
+    assert run_selftest(out) is False
+    assert any(ln.startswith("FAIL 창 아이콘") for ln in _lines(out))

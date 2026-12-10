@@ -22,6 +22,17 @@ def default_school_year(today: date) -> int:
     return today.year if today.month >= 3 else today.year - 1
 
 
+def year_choices(found: list[int], today: date) -> tuple[list[int], int, bool]:
+    """분장표에서 찾은 학년도 → (고를 수 있는 값, 처음 값, 잠글지).
+    1개면 그 값으로 잠그고, 여럿이면 그것들만 고르게 하고, 없으면 오늘 날짜 기준 앞뒤 1년."""
+    y = default_school_year(today)
+    if len(found) == 1:
+        return [found[0]], found[0], True
+    if found:
+        return list(found), (y if y in found else max(found)), False
+    return [y - 1, y, y + 1], y, False
+
+
 def school_months(school_year: int, today: date) -> list[YearMonth]:
     """3월~다음 해 2월 가운데 today가 속한 달까지."""
     months = [YearMonth(school_year, m) for m in range(3, 13)]

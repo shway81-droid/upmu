@@ -5,6 +5,9 @@
 import os
 from pathlib import Path
 
+# 창 아이콘. 설치 파일·바로 가기 아이콘과 같은 파일(묶음에도 upmu/upmu.ico로 들어간다)
+ICON = Path(__file__).resolve().parent / "upmu.ico"
+
 # ── 문서등록대장 (문서관리 > 문서함 > 문서등록대장) ──────────────────────────
 # 에듀파인 주소는 교육청마다 다르므로 넣지 않는다. 이 글자가 주소에 든 frame을 찾는다.
 FRAME_URL_KEY = "retrieveDocRegistRegstrList"
