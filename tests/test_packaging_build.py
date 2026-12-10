@@ -85,7 +85,8 @@ def test_guide_doc_images_exist_and_inline():
 
 def test_readme_and_license():
     r = (ROOT / "README.md").read_text(encoding="utf-8")
-    assert "releases/latest" in r and "시험판" in r
+    # releases/latest는 시험판(pre-release)을 건너뛰어 목록으로 안내한다
+    assert "github.com/shway81-droid/upmu/releases>" in r and "releases/latest" not in r and "시험판" in r
     lic = (ROOT / "LICENSE").read_text(encoding="utf-8")
     assert "MIT" in lic and "shway81-droid" in lic
 
