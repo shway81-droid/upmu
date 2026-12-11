@@ -1,10 +1,12 @@
 """크롬을 전용 프로필로 띄우고, 디버깅 프로토콜로 문서등록대장 frame을 다룬다.
 
 로그인은 사람이 한다. 이 모듈은 로그인된 화면을 찾아 값을 넣고 누르기만 한다.
+다 쓰면 close_chrome으로 크롬을 닫고 로그인 흔적을 지운다.
 """
 import itertools
 import json
 import os
+import shutil
 import socket
 import subprocess
 import threading
@@ -84,13 +86,17 @@ def existing_port(profile: Path) -> int | None:
 
 def start_chrome(chrome: Path, profile: Path, timeout: float = 30, headless: bool = False,
                  url: str = "about:blank") -> int | None:
-    """이 프로필의 크롬이 떠 있으면 그 포트를, 아니면 새로 띄워(포트는 크롬이 고름) 그 포트를 돌려준다."""
+    """이 프로필의 크롬이 떠 있으면 그 포트를, 아니면 새로 띄워(포트는 크롬이 고름) 그 포트를 돌려준다.
+
+    새로 띄울 때는 지난번에 남은 로그인 흔적을 먼저 지운다(크롬을 직접 닫았거나 프로그램이 멈췄던 경우).
+    """
     port = existing_port(profile)
     if port is not None:
         return port
     stale = Path(profile) / "DevToolsActivePort"
     if stale.exists():
         stale.unlink()
+    wipe_private_data(profile)
     launch_chrome(chrome, profile, 0, headless=headless, url=url)
     deadline = time.time() + timeout
     while time.time() < deadline:
@@ -99,6 +105,74 @@ def start_chrome(chrome: Path, profile: Path, timeout: float = 30, headless: boo
             return port
         time.sleep(0.3)
     return None
+
+
+# ── 닫기와 흔적 지우기 ─────────────────────────────────────────────────
+# 크롬은 원격 조종 통로(디버깅 포트)를 연 채로 떠 있다. 같은 PC의 다른 프로그램이 이 통로로 로그인된 화면을
+# 읽거나 로그인 정보를 꺼낼 수 있으므로, 다 쓰면 닫고 로그인 정보·임시 저장 화면(공문 목록)을 지운다.
+
+# 프로필 안에서 남기는 것. 'WXSClient 항상 허용'이 Preferences에 있다. 나머지(쿠키·캐시·방문 기록·
+# 저장소 등)는 모두 지운다. 크롬 판마다 폴더 이름이 달라('Local Storage'/'LocalStorage' 등) 남길 것만 적는다.
+KEEP_IN_PROFILE = {"Preferences", "Secure Preferences"}
+
+
+def wipe_private_data(profile: Path) -> list[str]:
+    """크롬이 꺼진 뒤에 부른다. Default 폴더에서 KEEP_IN_PROFILE 말고 모두 지운다. 지우지 못한 이름을 돌려준다."""
+    base = Path(profile) / "Default"
+    if not base.is_dir():
+        return []
+    failed = []
+    for p in base.iterdir():
+        if p.name in KEEP_IN_PROFILE:
+            continue
+        try:
+            if p.is_dir() and not p.is_symlink():
+                shutil.rmtree(p)
+            else:
+                p.unlink()
+        except OSError:
+            failed.append(p.name)
+    return failed
+
+
+def close_chrome(profile: Path, timeout: float = 20) -> bool:
+    """이 프로필로 떠 있는 크롬이 있으면 쿠키를 지우고 닫는다. 꺼지면 프로필의 로그인 흔적도 지운다.
+
+    크롬이 꺼지고 흔적까지 다 지웠으면 True. 크롬이 안 꺼졌거나 못 지운 파일이 있으면 False.
+    """
+    port = existing_port(profile)
+    if port is not None:
+        try:
+            cdp = _Cdp(_http_json(port, "/json/version")["webSocketDebuggerUrl"])
+        except (OSError, KeyError, ValueError, websocket.WebSocketException):
+            cdp = None
+        if cdp is not None:
+            try:
+                cdp.call("Storage.clearCookies")  # 꺼지면서 쿠키를 파일에 쓰기 전에 비운다
+            except (FrameGone, _CdpError):
+                pass
+            try:
+                cdp.call("Browser.close")
+            except (FrameGone, _CdpError):
+                pass  # 닫히면서 연결이 먼저 끊길 수 있다
+            cdp.close()
+        deadline = time.time() + timeout
+        while existing_port(profile) is not None:
+            if time.time() > deadline:
+                return False
+            time.sleep(0.3)
+    # 디버깅 통로가 닫혀도 크롬의 다른 프로세스가 파일을 잠시 쥐고 있을 수 있다(Windows). 조금씩 다시 시도한다.
+    deadline = time.time() + timeout
+    while True:
+        failed = wipe_private_data(profile)
+        if not failed or time.time() > deadline:
+            break
+        time.sleep(0.5)
+    try:
+        (Path(profile) / "DevToolsActivePort").unlink(missing_ok=True)
+    except OSError:
+        pass
+    return not failed
 
 
 def wait_debugger(port: int, timeout: float) -> bool:
