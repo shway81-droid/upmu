@@ -19,6 +19,10 @@ from upmu.state import default_school_year, year_choices
 FONT = ("맑은 고딕", 10)
 FONT_BOLD = ("맑은 고딕", 10, "bold")
 
+CHROME_CLOSING = "업무파악용 크롬을 닫고 로그인 기록을 지우는 중"
+CHROME_NOT_CLOSED = ("업무파악용 크롬 창을 닫지 못했습니다. 그 창을 직접 닫아 주십시오"
+                     "(열어 두면 같은 PC의 다른 프로그램이 로그인된 화면을 읽을 수 있습니다).")
+
 STEPS = ["1. 업무분장표 읽기", "2. 담당자 확인", "3. 에듀파인 로그인", "4. 공문 내려받기", "5. 업무 길잡이 만들기"]
 
 
@@ -67,6 +71,7 @@ class App:
         self._editor: tk.Entry | None = None
         self.guiding = False
         self.download_line = ""
+        self.chrome_note = ""   # 전용 크롬을 못 닫았을 때 알릴 글
 
         root.title(config.app_title(__version__))
         if config.ICON.exists():
@@ -409,42 +414,50 @@ class App:
         self.worker.start()
 
     def work(self, port: int, year: int) -> None:
+        """3·4단계(작업 스레드). 끝나면(마침·멈춤·실패 모두) 전용 크롬을 닫고 로그인 흔적을 지운 뒤 알린다."""
         q = self.bridge.queue
         try:
-            if not browser.wait_debugger(port, 30):
-                q.put(("fail", "크롬과 연결하지 못했습니다. 프로그램을 닫고 다시 실행해 주십시오."))
-                return
-            frame = browser.wait_frame(port, config.FRAME_URL_KEY, config.TIMEOUTS["frame_wait"], self.stop)
-            if frame is None:
-                q.put(("fail", "문서등록대장 화면을 찾지 못했습니다. 프로그램을 다시 실행해 주십시오."))
-                return
-            frame.close()
-            q.put(("phase", "download"))
-            from upmu.edufine import Ledger
-            from upmu.runner import Downloader
-            from upmu.savewin import (bring_save_window_front, read_save_folder, save_selected,
-                                      save_window_open, set_save_folder)
-
-            def get_frame():
-                fr = browser.find_frame(port, config.FRAME_URL_KEY)
-                if fr is None:
-                    raise browser.FrameGone("문서등록대장을 찾지 못했습니다.")
-                return fr
-
-            d = Downloader(self.work_dir, self.rows, Ledger(get_frame), save_selected, self.bridge,
-                           year, date.today())
-            d.set_folder = set_save_folder
-            d.get_folder = read_save_folder
-            d.save_busy = save_window_open
-            d.show_save_window = bring_save_window_front
-            summary = d.run(self.stop, self.pause)
-            q.put(("done", summary))
+            kind, payload = self._download(port, year)
         except Exception as e:  # 작업 스레드가 조용히 죽지 않게 창에 알린다(전체 내용은 파일로)
-            q.put(("fail", f"예상하지 못한 오류로 멈췄습니다({type(e).__name__}). 프로그램을 다시 실행하면 "
-                           f"끝난 달은 건너뛰고 이어서 받습니다.{self._crash_log(e)}"))
-            return
-        if not summary.stopped and not self.stop.is_set():
+            kind, payload = "fail", (f"예상하지 못한 오류로 멈췄습니다({type(e).__name__}). 프로그램을 다시 실행하면 "
+                                     f"끝난 달은 건너뛰고 이어서 받습니다.{self._crash_log(e)}")
+        self.bridge.status(CHROME_CLOSING)
+        try:
+            closed = browser.close_chrome(config.PROFILE_DIR)
+        except Exception:  # 닫지 못해도 결과는 알린다
+            closed = False
+        self.chrome_note = "" if closed else CHROME_NOT_CLOSED
+        q.put((kind, payload))
+        if kind == "done" and not payload.stopped and not self.stop.is_set():
             self._guide_work(year)
+
+    def _download(self, port: int, year: int):
+        """("done", 요약) 또는 ("fail", 알릴 글)."""
+        if not browser.wait_debugger(port, 30):
+            return "fail", "크롬과 연결하지 못했습니다. 프로그램을 닫고 다시 실행해 주십시오."
+        frame = browser.wait_frame(port, config.FRAME_URL_KEY, config.TIMEOUTS["frame_wait"], self.stop)
+        if frame is None:
+            return "fail", "문서등록대장 화면을 찾지 못했습니다. 프로그램을 다시 실행해 주십시오."
+        frame.close()
+        self.bridge.queue.put(("phase", "download"))
+        from upmu.edufine import Ledger
+        from upmu.runner import Downloader
+        from upmu.savewin import (bring_save_window_front, read_save_folder, save_selected,
+                                  save_window_open, set_save_folder)
+
+        def get_frame():
+            fr = browser.find_frame(port, config.FRAME_URL_KEY)
+            if fr is None:
+                raise browser.FrameGone("문서등록대장을 찾지 못했습니다.")
+            return fr
+
+        d = Downloader(self.work_dir, self.rows, Ledger(get_frame), save_selected, self.bridge,
+                       year, date.today())
+        d.set_folder = set_save_folder
+        d.get_folder = read_save_folder
+        d.save_busy = save_window_open
+        d.show_save_window = bring_save_window_front
+        return "done", d.run(self.stop, self.pause)
 
     def _crash_log(self, e: Exception) -> str:
         from datetime import datetime
@@ -496,7 +509,8 @@ class App:
             self.say(payload)
             self.show_buttons(self.btn_go)
         elif kind == "fail":
-            self.say(payload)
+            self.say(payload + ("\n" + self.chrome_note if self.chrome_note else ""))
+            self.status_line.config(text="")
             self.show_buttons(self.btn_open)
         elif kind == "done":
             self.finish(payload)
@@ -528,6 +542,8 @@ class App:
         except (OSError, ValueError, KeyError):
             pass
         line = f"담당자 {self.people}명, 받은 본문 {body}개, 차이가 난 달 {months_short}개."
+        if self.chrome_note:
+            line += "\n" + self.chrome_note
         self.download_line = f"내려받기를 마쳤습니다. {line}"
         if summary.stopped:
             self.mark(3, "now", "멈춤")
@@ -590,12 +606,20 @@ class App:
             self.root.attributes("-topmost", True)  # 저장 창에 가려 안 닫힌 것처럼 보이지 않게
             self.root.after(500, self._close_when_idle)
             return
-        self.root.destroy()
+        self._quit()
 
     def _close_when_idle(self) -> None:
         if self.worker is not None and self.worker.is_alive():
             self.root.after(500, self._close_when_idle)
             return
+        self._quit()
+
+    def _quit(self) -> None:
+        """창을 닫기 전에, 남아 있는 전용 크롬(지난번에 멈춘 뒤 남은 것 포함)을 닫고 로그인 흔적을 지운다."""
+        try:
+            browser.close_chrome(config.PROFILE_DIR)
+        except Exception:  # 닫기를 막지 않는다
+            pass
         self.root.destroy()
 
 
